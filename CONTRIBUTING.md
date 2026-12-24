@@ -28,6 +28,9 @@ To run the production build without Docker, use `npm run build` and then `npm st
 Browser tests need `npx playwright install chromium` once. To use an installed Chrome instead, set
 `PLAYWRIGHT_CHANNEL=chrome`.
 
+To test against a hosted-style database, run a libSQL server and set `TEST_DATABASE_URL` to its address.
+The tests erase everything in it.
+
 ## Ground rules
 
 - **Name no real college.** Rules, course names and thresholds come from the student or a setting.

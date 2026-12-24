@@ -35,5 +35,12 @@ export function db(): Database {
 export async function migrateDatabase(database: Database, url: string) {
   // Write-ahead logging lets a backup read while the app writes.
   if (url.startsWith("file:")) await database.$client.execute("PRAGMA journal_mode = WAL");
-  await migrate(database, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+  const run = () => migrate(database, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+  try {
+    await run();
+  } catch {
+    // On a cloud host, two copies of the app can start together and race to apply
+    // the same change. Each change is all or nothing, so the loser finds it done.
+    await run();
+  }
 }

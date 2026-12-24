@@ -22,7 +22,7 @@ export default defineConfig({
       HOSTNAME: "127.0.0.1",
       APP_URL: `http://localhost:${port}`,
       SETUP_CODE: "open-sesame",
-      DATABASE_URL: "file:./test-results/e2e.db",
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? "file:./test-results/e2e.db",
     },
   },
 });

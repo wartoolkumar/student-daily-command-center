@@ -22,11 +22,20 @@ const value = <T>(result: a.Result<T>): T => {
 };
 const userById = async (id: string) => (await db.select().from(users)).find((u) => u.id === id)!;
 
+async function dropEverything() {
+  const { rows } = await db.$client.execute(
+    "select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like 'libsql_%'",
+  );
+  await db.$client.migrate(rows.map((row) => `drop table "${row.name}"`));
+}
+
 beforeEach(async () => {
   folder = mkdtempSync(path.join(tmpdir(), "sdcc-"));
-  const url = `file:${folder}/nested/app.db`;
+  // Set TEST_DATABASE_URL to run these against an empty libSQL server instead.
+  const url = process.env.TEST_DATABASE_URL ?? `file:${folder}/nested/app.db`;
   db = openDatabase(url);
-  await migrateDatabase(db, url);
+  if (process.env.TEST_DATABASE_URL) await dropEverything();
+  await Promise.all([migrateDatabase(db, url), migrateDatabase(openDatabase(url), url)]);
   await migrateDatabase(db, url); // A restart must not fail or repeat anything.
 });
 afterEach(() => {

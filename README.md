@@ -27,7 +27,27 @@ other students and manages the install. The app then asks for your term dates an
 To let others join, open **Host** and create an invite link. If the app is only for you, turn on
 **single-user mode** there instead.
 
-## Putting it online
+## Host it free, without a server
+
+You can run the app on [Vercel](https://vercel.com) with a [Turso](https://turso.tech) database. Their
+free plans suit one student or a small group.
+
+1. Put your own copy of this repository on GitHub, then
+   [import it into Vercel](https://vercel.com/new). Keep the suggested settings and deploy. The app shows
+   an error until it has a database.
+2. In the Vercel project, open **Storage**, add **Turso** and connect the database to the project.
+3. Open **Deployments** and redeploy the latest one, so that it picks up the database.
+4. Open the project's address and create the first account straight away, because that account becomes
+   the host.
+
+No settings need typing in. The app takes its address from Vercel and its database details from Turso.
+Changes pushed to `main` go live automatically. On Vercel's free plan, a private repository deploys only
+commits written by the person who owns the Vercel account.
+
+To reset the host's password, run `node scripts/reset-link.mjs` on your computer with `APP_URL`,
+`DATABASE_URL` and `DATABASE_AUTH_TOKEN` set to the values in Vercel.
+
+## Putting your own server online
 
 Do these before you share the address:
 
@@ -121,8 +141,8 @@ docker compose exec app node scripts/reset-link.mjs you@example.com
 | 6. Phone features | Offline marking, notifications, calendar feed | Planned |
 | 7. Release | One-click backup and restore, security review | Planned |
 
-Optional Google sign-in is also planned. Hosted databases are supported by the database client, but
-haven't been tested with this app yet.
+Optional Google sign-in is also planned. The tests also pass against a libSQL server, which is what hosted
+databases such as Turso run.
 
 ## Contributing
 

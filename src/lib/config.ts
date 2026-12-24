@@ -29,7 +29,26 @@ const envSchema = z.object({
   ),
 });
 
-export function readConfig(env: Record<string, string | undefined>) {
+/**
+ * Fills blanks from what a cloud host provides, so that installs there need no
+ * settings typed in: Vercel gives the address, and Turso the database.
+ */
+function withHostDefaults(env: Record<string, string | undefined>) {
+  const site = env.VERCEL_PROJECT_PRODUCTION_URL;
+  return {
+    ...env,
+    APP_URL: env.APP_URL || (site ? `https://${site}` : undefined),
+    DATABASE_URL: env.DATABASE_URL || env.TURSO_DATABASE_URL,
+    DATABASE_AUTH_TOKEN: env.DATABASE_AUTH_TOKEN || env.TURSO_AUTH_TOKEN,
+  };
+}
+
+export function readConfig(rawEnv: Record<string, string | undefined>) {
+  const env = withHostDefaults(rawEnv);
+  if (rawEnv.VERCEL && !env.DATABASE_URL?.trim()) {
+    // Files written there disappear, so a local database would lose everything.
+    throw new Error("Connect a hosted database to this project, then redeploy. See the README.");
+  }
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);

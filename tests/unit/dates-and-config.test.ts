@@ -37,3 +37,18 @@ test("settings fall back when blank and name what is wrong", () => {
   });
   expect(() => readConfig({ DEFAULT_TIMEZONE: "Mars/Base" })).toThrow(/DEFAULT_TIMEZONE/);
 });
+
+test("a cloud host's own variables are enough, and a missing database is refused", () => {
+  const vercel = { VERCEL: "1", VERCEL_PROJECT_PRODUCTION_URL: "my-app.example" };
+  expect(() => readConfig(vercel)).toThrow(/Connect a hosted database/);
+  const turso = { TURSO_DATABASE_URL: "libsql://db.example", TURSO_AUTH_TOKEN: "t" };
+  expect(readConfig({ ...vercel, ...turso })).toMatchObject({
+    appUrl: "https://my-app.example",
+    secureCookies: true,
+    databaseUrl: "libsql://db.example",
+    databaseAuthToken: "t",
+  });
+  expect(readConfig({ ...vercel, ...turso, APP_URL: "https://own.example" }).appUrl).toBe(
+    "https://own.example",
+  );
+});
