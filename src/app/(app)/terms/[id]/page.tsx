@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ActionForm, Submit } from "@/components/form";
 import { TermFields } from "@/components/term-fields";
-import { Card, PageTitle } from "@/components/ui";
+import { Card, PageTitle, TextLink } from "@/components/ui";
 import { db } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { getTerm } from "@/lib/terms";
@@ -17,6 +17,10 @@ export default async function TermPage({ params }: PageProps<"/terms/[id]">) {
   return (
     <>
       <PageTitle>{term.name}</PageTitle>
+      <p className="flex flex-wrap gap-x-5 gap-y-2">
+        <TextLink href={`/timetable?term=${term.id}`}>Timetable</TextLink>
+        <TextLink href={`/courses?term=${term.id}`}>Courses and attendance</TextLink>
+      </p>
       <Card>
         <ActionForm action={updateTermAction}>
           <input type="hidden" name="id" value={term.id} />
@@ -40,7 +44,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[id]">) {
         <summary className="cursor-pointer font-medium">Delete this term</summary>
         <form action={deleteTermAction} className="mt-4 grid gap-4">
           <input type="hidden" name="id" value={term.id} />
-          <p>This removes the term and its rules for good. Archive it instead to keep a record.</p>
+          <p>This removes the term, its courses and all their marks for good. Archive it instead to keep a record.</p>
           <Submit look="danger">Delete for good</Submit>
         </form>
       </details>

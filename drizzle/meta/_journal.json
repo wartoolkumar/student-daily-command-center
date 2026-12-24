@@ -8,6 +8,13 @@
       "when": 1798121636018,
       "tag": "0000_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798123362813,
+      "tag": "0001_timetable_and_attendance",
+      "breakpoints": true
     }
   ]
 }

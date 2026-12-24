@@ -27,6 +27,12 @@ This describes what exists today. The [README](README.md#status) lists what is p
 - **Users** have a time zone, their college's word for a term and how many terms a year has.
 - **Terms** belong to one user and hold the dates and attendance rules: minimum percentage, maximum
   absences, how each leave type counts, leave caps and the late rule.
+- **Courses** belong to a term and can override its rules. Combined courses point to one main course,
+  whose rules apply to the group.
+- **Slots** are the classes that repeat each week. **Classes** are single dates, each with its own mark.
+- **Breaks** are holidays and exam weeks. They are applied when reading, so removing one brings its classes
+  back unchanged.
+- **Undos** keep the marks from before the last few changes.
 - **Sessions, invites and password resets** store only a hash of their token.
 - **Instance** is a single row with the sign-up and single-user switches.
 
@@ -40,6 +46,14 @@ held a transaction open while waiting for something else, a second writer would 
 has to finish it. So related writes go in one `db.batch`, and each condition is part of the write
 itself. For example, using an invite and creating the account succeed or fail together, and the
 invite's limit is checked in the statement that spends it.
+
+**Classes are laid out ahead.** A slot creates one row per date, so any class can be marked, moved or
+cancelled on its own. When a slot, course or term changes, `layOutTerm` rebuilds only the rows nobody has
+touched, from the date the change applies. Terms without an end date are laid out 12 weeks ahead and extended
+as time passes.
+
+**Attendance is worked out, never stored.** `src/lib/attendance.ts` is plain functions over a term's marks, so
+a changed rule applies everywhere at once. Its tests include the worked examples that define the rules.
 
 **One client for local and hosted databases.** libSQL opens both a SQLite file and a hosted address,
 so only `DATABASE_URL` differs.

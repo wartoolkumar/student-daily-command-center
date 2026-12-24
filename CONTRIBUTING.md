@@ -29,7 +29,7 @@ Browser tests need `npx playwright install chromium` once. To use an installed C
 `PLAYWRIGHT_CHANNEL=chrome`.
 
 To test against a hosted-style database, run a libSQL server and set `TEST_DATABASE_URL` to its address.
-The tests erase everything in it.
+The unit tests erase everything in it, and the browser tests need it to be empty.
 
 ## Ground rules
 

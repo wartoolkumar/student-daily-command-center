@@ -73,7 +73,9 @@ export function TermFields({ term }: { term?: Term }) {
         />
       </div>
       <details className="rounded-lg border border-line p-4" open={Boolean(term)}>
-        <summary className="cursor-pointer font-medium">Leave and late arrivals</summary>
+        <summary className="cursor-pointer font-medium">
+          Leave, late arrivals and alternating weeks
+        </summary>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <LeaveRule
             name="medicalRule"
@@ -101,6 +103,13 @@ export function TermFields({ term }: { term?: Term }) {
             inputMode="numeric"
             defaultValue={term?.latesPerAbsence ?? ""}
             hint="Leave blank if late arrivals count as present."
+          />
+          <Field
+            name="weekADate"
+            label="A date in Week A (optional)"
+            type="date"
+            defaultValue={term?.weekADate ?? ""}
+            hint="For timetables that alternate. Otherwise the first week is Week A."
           />
         </div>
       </details>

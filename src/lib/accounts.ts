@@ -3,11 +3,15 @@ import { randomUUID } from "node:crypto";
 import { and, count, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database } from "@/db";
 import {
+  breaks,
+  classes,
+  courses,
   instance,
   invites,
   loginFailures,
   passwordResets,
   sessions,
+  slots,
   terms,
   users,
   type User,
@@ -214,10 +218,18 @@ export async function deleteAccount(db: Database, user: User, password: string):
 /** Everything stored about one student, without password or session data. */
 export async function exportAccount(db: Database, user: User) {
   const { email, name, timezone, termWord, termsPerYear, createdAt } = user;
-  const ownTerms = await db.select().from(terms).where(eq(terms.userId, user.id));
+  const [ownTerms, ownCourses, ownSlots, ownClasses, ownBreaks] = await Promise.all([
+    db.select().from(terms).where(eq(terms.userId, user.id)),
+    db.select().from(courses).where(eq(courses.userId, user.id)),
+    db.select().from(slots).where(eq(slots.userId, user.id)),
+    db.select().from(classes).where(eq(classes.userId, user.id)),
+    db.select().from(breaks).where(eq(breaks.userId, user.id)),
+  ]);
+  const withoutUser = <T extends { userId: string }>(rows: T[]) =>
+    rows.map(({ userId: _userId, ...row }) => row);
   return {
     format: "student-command-center-export",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     account: {
       email,
@@ -227,7 +239,11 @@ export async function exportAccount(db: Database, user: User) {
       termsPerYear,
       createdAt: new Date(createdAt).toISOString(),
     },
-    terms: ownTerms.map(({ userId: _userId, ...term }) => term),
+    terms: withoutUser(ownTerms),
+    courses: withoutUser(ownCourses),
+    timetable: withoutUser(ownSlots),
+    classes: withoutUser(ownClasses),
+    breaks: withoutUser(ownBreaks),
   };
 }
 

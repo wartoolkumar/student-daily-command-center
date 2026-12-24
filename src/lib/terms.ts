@@ -46,6 +46,19 @@ export async function setAcademicStructure(
   await db.update(users).set(values).where(eq(users.id, userId));
 }
 
+/** The term to show when none is asked for: today's, then the next, then the last. */
+export function chooseTerm(all: Term[], today: string, asked?: string): Term | null {
+  const active = all.filter((t) => !t.archivedAt);
+  const byStart = [...active].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  return (
+    all.find((t) => t.id === asked) ??
+    currentTerm(all, today) ??
+    byStart.find((t) => t.startDate > today) ??
+    byStart.at(-1) ??
+    null
+  );
+}
+
 /** The latest-starting active term that includes today. */
 export function currentTerm(all: Term[], today: string): Term | null {
   return (

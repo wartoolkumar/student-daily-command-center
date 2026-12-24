@@ -6,19 +6,31 @@ import { db } from "@/db";
 import * as accounts from "@/lib/accounts";
 import { requireHost, requireUser, sessionToken, stopSession } from "@/lib/auth";
 import { config } from "@/lib/config";
+import { nowIn } from "@/lib/dates";
 import {
+  breakForm,
+  bulkForm,
   confirmForm,
+  courseForm,
+  courseNameForm,
   inviteForm,
+  oneClassForm,
   parseForm,
   passwordForm,
   profileForm,
+  slotForm,
   structureForm,
   termForm,
   type FormState,
 } from "@/lib/forms";
+import { MARKS, type Mark, type User } from "@/db/schema";
 import * as terms from "@/lib/terms";
+import * as timetable from "@/lib/timetable";
 
-const id = (form: FormData) => String(form.get("id") ?? "");
+const field = (form: FormData, name: string) => String(form.get(name) ?? "");
+const id = (form: FormData) => field(form, "id");
+const today = (user: User) => nowIn(user.timezone).date;
+const refresh = () => revalidatePath("/", "layout");
 
 // ---------------------------------------------------------------- Terms
 
@@ -53,6 +65,7 @@ export async function updateTermAction(_: FormState, form: FormData): Promise<Fo
   if (!(await terms.updateTerm(db(), user.id, id(form), data))) {
     return { error: "That term no longer exists." };
   }
+  await timetable.layOutTerm(db(), user.id, id(form), today(user));
   redirect("/terms");
 }
 
@@ -75,6 +88,157 @@ export async function structureAction(_: FormState, form: FormData): Promise<For
   await terms.setAcademicStructure(db(), user.id, data);
   revalidatePath("/", "layout");
   return { success: "Saved." };
+}
+
+// ---------------------------------------------------------------- Courses and timetable
+
+export async function addCourseAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { data, state } = parseForm(courseNameForm, form);
+  if (state) return state;
+  if (!(await timetable.addCourse(db(), user.id, field(form, "termId"), data.name))) {
+    return { error: "That term no longer exists." };
+  }
+  refresh();
+  return { success: `Added ${data.name}.` };
+}
+
+export async function updateCourseAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { data, state } = parseForm(courseForm, form);
+  if (state) return state;
+  const problem = await timetable.updateCourse(db(), user.id, id(form), data, today(user));
+  if (problem) return { error: problem };
+  refresh();
+  return { success: "Saved." };
+}
+
+export async function hideCourseAction(form: FormData) {
+  const user = await requireUser();
+  await timetable.setCourseHidden(db(), user.id, id(form), form.get("on") === "1");
+  refresh();
+}
+
+export async function deleteCourseAction(form: FormData) {
+  const user = await requireUser();
+  await timetable.deleteCourse(db(), user.id, id(form));
+  redirect("/courses");
+}
+
+/** Adds a weekly class, creating its course first if it's new. */
+export async function addSlotAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const isNew = field(form, "courseId") === "";
+  const slot = parseForm(slotForm, form);
+  const name = isNew ? parseForm(courseNameForm, form) : null;
+  if (slot.state || name?.state) {
+    return {
+      error: "Check the highlighted fields.",
+      fields: { ...slot.state?.fields, ...name?.state?.fields },
+    };
+  }
+  const courseId = name
+    ? await timetable.addCourse(db(), user.id, field(form, "termId"), name.data.name)
+    : field(form, "courseId");
+  if (
+    !courseId ||
+    !(await timetable.addSlot(db(), user.id, courseId, slot.data, today(user)))
+  ) {
+    return { error: "That course or term no longer exists." };
+  }
+  redirect(`/timetable?term=${encodeURIComponent(field(form, "termId"))}`);
+}
+
+export async function updateSlotAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { data, state } = parseForm(slotForm, form);
+  if (state) return state;
+  if (!(await timetable.updateSlot(db(), user.id, id(form), data, today(user)))) {
+    return { error: "That class no longer exists." };
+  }
+  redirect(`/timetable?term=${encodeURIComponent(field(form, "termId"))}`);
+}
+
+export async function deleteSlotAction(form: FormData) {
+  const user = await requireUser();
+  await timetable.deleteSlot(db(), user.id, id(form), today(user));
+  redirect(`/timetable?term=${encodeURIComponent(field(form, "termId"))}`);
+}
+
+export async function addBreakAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { data, state } = parseForm(breakForm, form);
+  if (state) return state;
+  if (!(await timetable.addBreak(db(), user.id, field(form, "termId"), data))) {
+    return { error: "That term no longer exists." };
+  }
+  refresh();
+  return { success: `Added ${data.name}.` };
+}
+
+export async function deleteBreakAction(form: FormData) {
+  const user = await requireUser();
+  await timetable.deleteBreak(db(), user.id, id(form));
+  refresh();
+}
+
+// ---------------------------------------------------------------- Single classes and marks
+
+export async function markAction(classId: string, mark: Mark | null) {
+  const user = await requireUser();
+  // This can be called with anything from a browser, so check it here.
+  if (typeof classId !== "string" || (mark !== null && !MARKS.includes(mark))) return;
+  await timetable.markClass(db(), user.id, classId, mark);
+  refresh();
+}
+
+export async function bulkMarkAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { data, state } = parseForm(bulkForm, form);
+  if (state) return state;
+  const count = await timetable.bulkMark(db(), user.id, field(form, "termId"), data);
+  refresh();
+  return count
+    ? {}
+    : { error: "Nothing to change. Those dates have no classes, or they're already marked." };
+}
+
+export async function undoAction(form: FormData) {
+  const user = await requireUser();
+  await timetable.undoMarks(db(), user.id, id(form));
+  refresh();
+}
+
+export async function addExtraAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { data, state } = parseForm(oneClassForm, form);
+  if (state) return state;
+  if (!(await timetable.addExtraClass(db(), user.id, field(form, "courseId"), data))) {
+    return { error: "Choose a course.", fields: { courseId: "Choose a course." } };
+  }
+  redirect(`/day/${data.date}`);
+}
+
+export async function moveClassAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { data, state } = parseForm(oneClassForm, form);
+  if (state) return state;
+  if (!(await timetable.moveClass(db(), user.id, id(form), data))) {
+    return { error: "That class no longer exists." };
+  }
+  redirect(`/day/${data.date}`);
+}
+
+export async function cancelClassAction(form: FormData) {
+  const user = await requireUser();
+  await timetable.setCancelled(db(), user.id, id(form), form.get("on") === "1");
+  refresh();
+}
+
+export async function deleteExtraAction(form: FormData) {
+  const user = await requireUser();
+  await timetable.deleteExtraClass(db(), user.id, id(form));
+  redirect("/");
 }
 
 // ---------------------------------------------------------------- Own account

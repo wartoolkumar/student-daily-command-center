@@ -44,13 +44,13 @@ test("a new install, from host setup to a student's password reset", async ({ pa
     await page.getByLabel("Maximum absences (optional)").fill("7");
     await shot("onboarding");
     await page.getByRole("button", { name: "Save and continue" }).click();
-    await expect(page.getByRole("heading", { name: "Trimester 1" })).toBeVisible();
-    await expect(page.getByText("80%")).toBeVisible();
-    await shot("today");
+    await expect(page.getByRole("heading", { name: "Add your timetable" })).toBeVisible();
   });
 
   await test.step("rules can be edited, and a term archived and restored", async () => {
-    await page.getByRole("link", { name: "Change these rules" }).click();
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("link", { name: "Terms" }).click();
+    await page.getByRole("link", { name: /Trimester 1/ }).click();
     await page.getByLabel("Medical leave cap (optional)").fill("4");
     await page.getByLabel("On-duty leave", { exact: true }).selectOption("excluded");
     await page.getByRole("button", { name: "Save changes" }).click();
@@ -67,6 +67,7 @@ test("a new install, from host setup to a student's password reset", async ({ pa
 
   let invite = "";
   await test.step("the host makes an invite", async () => {
+    await page.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("link", { name: "Host" }).click();
     await page.getByLabel("Who is it for?").fill("Friends");
     await page.getByRole("button", { name: "Create invite link" }).click();
@@ -125,7 +126,7 @@ test("a new install, from host setup to a student's password reset", async ({ pa
     await page.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
-    for (const path of ["/", "/terms", "/terms/new", "/settings", "/host", "/export"]) {
+    for (const path of ["/", "/terms", "/terms/new", "/timetable", "/courses", "/mark", "/settings", "/host", "/export"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/sign-in$/);
     }

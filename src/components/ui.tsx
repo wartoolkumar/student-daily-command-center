@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
@@ -36,5 +37,34 @@ export function EntryPage({
       <PageTitle note={note}>{title}</PageTitle>
       <Card>{children}</Card>
     </main>
+  );
+}
+
+export function TextLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="font-medium text-brand underline">
+      {children}
+    </Link>
+  );
+}
+
+export function ButtonLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="justify-self-start rounded-lg bg-brand px-5 py-2.5 font-medium text-on-brand"
+    >
+      {children}
+    </Link>
+  );
+}
+
+/** Shown where a page needs a term and the student has none. */
+export function NoTerm() {
+  return (
+    <Card title="Add a term first">
+      <p>Courses and classes belong to a term, which sets the dates and attendance rules.</p>
+      <ButtonLink href="/terms/new">Add a term</ButtonLink>
+    </Card>
   );
 }

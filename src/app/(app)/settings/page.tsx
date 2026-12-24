@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ActionForm, Field, Submit, TimezoneField } from "@/components/form";
 import { Card, PageTitle } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -12,6 +13,14 @@ export default async function SettingsPage() {
   return (
     <>
       <PageTitle note={user.email}>Settings</PageTitle>
+      <Card>
+        <ul className="divide-y divide-line">
+          <SettingsLink href="/terms" label="Terms" note="Dates and attendance rules" />
+          {user.isHost && (
+            <SettingsLink href="/host" label="Host" note="Invites, accounts and who can join" />
+          )}
+        </ul>
+      </Card>
       <Card title="Profile">
         <ActionForm action={profileAction}>
           <Field name="name" label="Name" autoComplete="name" defaultValue={user.name} />
@@ -66,5 +75,16 @@ export default async function SettingsPage() {
         </div>
       </details>
     </>
+  );
+}
+
+function SettingsLink({ href, label, note }: { href: string; label: string; note: string }) {
+  return (
+    <li className="py-3 first:pt-0 last:pb-0">
+      <Link href={href} className="grid">
+        <span className="font-medium text-brand underline">{label}</span>
+        <span className="text-sm text-soft">{note}</span>
+      </Link>
+    </li>
   );
 }

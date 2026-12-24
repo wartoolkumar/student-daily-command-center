@@ -7,8 +7,8 @@ particular college.
 It is a personal tracker. Students mark their own attendance, so it doesn't replace a college's
 official record.
 
-> **Early development.** Accounts, terms and attendance rules work today. The timetable, attendance
-> marking, meals and laundry don't exist yet. See [Status](#status).
+> **Early development.** Accounts, terms, a timetable you enter by hand, attendance marking and skip counts
+> work today. Meals, laundry and file import don't exist yet. See [Status](#status).
 
 ## Quick start
 
@@ -67,6 +67,18 @@ Do these before you share the address:
 5. Run `docker compose up --detach` to apply the changes to `.env`.
 
 A proxy must pass on the original `Host` header, or forms will be refused. Caddy does this by default.
+
+## How skips are counted
+
+Each course shows its attendance and two numbers. **Safe today** is how many upcoming classes in a row can
+be missed now without breaking a rule. **Left this term** is how many can be missed by the end of term if
+every other class is attended.
+
+- Both the minimum percentage and the maximum absences must hold, and the stricter one decides.
+- Classes that haven't been marked count as missed here, so the app never promises skips you may have used.
+- A course is **at risk** when either number is one or less. Early in a term that's normal, because one
+  missed class changes the percentage a lot.
+- Cancelled classes, holidays and exam weeks don't count. Moved classes count once.
 
 ## Settings
 
@@ -134,8 +146,8 @@ docker compose exec app node scripts/reset-link.mjs you@example.com
 | Stage | What it adds | State |
 | --- | --- | --- |
 | 1. Foundation | Accounts, invites, terms, attendance rules, Docker | Working |
-| 2. Timetable and attendance | Courses, one-tap and bulk marking, skip counts | Next |
-| 3. Today | Today screen, laundry, mess menu, demo data | Planned |
+| 2. Timetable and attendance | Courses, one-tap and bulk marking, skip counts | Working |
+| 3. Today | Laundry, mess menu, demo data | Next |
 | 4. Simple imports | Pasted text, CSV, Excel, shareable campus packs | Planned |
 | 5. PDF and photo import | Reading on the device, with an optional AI service | Planned |
 | 6. Phone features | Offline marking, notifications, calendar feed | Planned |

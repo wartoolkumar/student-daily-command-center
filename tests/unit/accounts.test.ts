@@ -1,14 +1,12 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { migrateDatabase, openDatabase, type Database } from "@/db";
+import { migrateDatabase, type Database } from "@/db";
 import { users } from "@/db/schema";
 import * as a from "@/lib/accounts";
 import { createTerm, getTerm, updateTerm } from "@/lib/terms";
 import { parseForm, termForm } from "@/lib/forms";
+import { emptyDatabase } from "./database";
 
-let folder: string;
+let store: Awaited<ReturnType<typeof emptyDatabase>>;
 let db: Database;
 const person = (n: string) => ({
   email: `${n}@Example.com `,
@@ -22,26 +20,18 @@ const value = <T>(result: a.Result<T>): T => {
 };
 const userById = async (id: string) => (await db.select().from(users)).find((u) => u.id === id)!;
 
-async function dropEverything() {
-  const { rows } = await db.$client.execute(
-    "select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like 'libsql_%'",
-  );
-  await db.$client.migrate(rows.map((row) => `drop table "${row.name}"`));
-}
-
 beforeEach(async () => {
-  folder = mkdtempSync(path.join(tmpdir(), "sdcc-"));
-  // Set TEST_DATABASE_URL to run these against an empty libSQL server instead.
-  const url = process.env.TEST_DATABASE_URL ?? `file:${folder}/nested/app.db`;
-  db = openDatabase(url);
-  if (process.env.TEST_DATABASE_URL) await dropEverything();
-  await Promise.all([migrateDatabase(db, url), migrateDatabase(openDatabase(url), url)]);
-  await migrateDatabase(db, url); // A restart must not fail or repeat anything.
+  store = await emptyDatabase();
+  db = store.db;
 });
 afterEach(() => {
   vi.useRealTimers();
-  db.$client.close();
-  rmSync(folder, { recursive: true });
+  store.close();
+});
+
+test("starting twice, or two copies at once, applies each change once", async () => {
+  await Promise.all([migrateDatabase(db, store.url), migrateDatabase(db, store.url)]);
+  expect((await a.getInstance(db)).id).toBe(1);
 });
 
 test("only one of two simultaneous setups becomes the host", async () => {
@@ -160,6 +150,7 @@ const termInput = (over: Record<string, string> = {}) => {
     medicalCap: "0",
     onDutyCap: "",
     latesPerAbsence: "3",
+    weekADate: "",
     ...over,
   };
   for (const [k, v] of Object.entries(all)) form.set(k, v);

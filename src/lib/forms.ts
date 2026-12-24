@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LEAVE_RULES } from "@/db/schema";
+import { LEAVE_RULES, MARKS } from "@/db/schema";
 
 /** What a form action returns. Shared by the server and the browser. */
 export type FormState = {
@@ -101,6 +101,7 @@ export const termForm = z
     medicalCap: optional(wholeNumber(0, 1000)),
     onDutyCap: optional(wholeNumber(0, 1000)),
     latesPerAbsence: optional(wholeNumber(1, 100)),
+    weekADate: optional(date),
   })
   .refine((t) => !t.endDate || t.endDate >= t.startDate, {
     path: ["endDate"],
@@ -108,6 +109,96 @@ export const termForm = z
   });
 
 export type TermInput = z.output<typeof termForm>;
+
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a time.");
+const room = z
+  .string()
+  .trim()
+  .max(60, "Use 60 characters or fewer.")
+  .transform((v) => v || null);
+const decimal = (message: string) =>
+  z.string().trim().regex(/^\d+(\.\d{1,2})?$/, message).transform(Number);
+
+const endsAfterStart = {
+  path: ["endTime"],
+  message: "The end time must be after the start time.",
+};
+
+export const slotForm = z
+  .object({
+    weekday: wholeNumber(1, 7),
+    startTime: time,
+    endTime: time,
+    room,
+    weeks: z.enum(["every", "a", "b"], "Choose which weeks."),
+    fromDate: date,
+  })
+  .refine((s) => s.endTime > s.startTime, endsAfterStart);
+export type SlotInput = z.output<typeof slotForm>;
+
+/** A class on one date: an extra, or the new time for one that moved. */
+export const oneClassForm = z
+  .object({ date, startTime: time, endTime: time, room })
+  .refine((s) => s.endTime > s.startTime, endsAfterStart);
+export type OneClassInput = z.output<typeof oneClassForm>;
+
+export const courseNameForm = z.object({ name: text("a course name") });
+
+export const courseForm = z
+  .object({
+    name: text("a course name"),
+    weight: decimal("Enter a number such as 1 or 1.5.").pipe(
+      z.number().min(0.25, "Enter 0.25 or more.").max(20, "Enter 20 or less."),
+    ),
+    minPercent: optional(
+      decimal("Enter a number such as 80 or 66.67.").pipe(z.number().max(100, "Enter 100 or less.")),
+    ),
+    absenceLimit: z.enum(["term", "none", "own"], "Choose a limit."),
+    maxAbsences: optional(wholeNumber(0, 1000)),
+    combinedWithId: z.string().transform((v) => v || null),
+    plannedTotal: optional(wholeNumber(1, 2000)),
+    trackFrom: optional(date),
+    heldBefore: optional(wholeNumber(0, 2000)).transform((v) => v ?? 0),
+    attendedBefore: optional(wholeNumber(0, 2000)).transform((v) => v ?? 0),
+    medicalBefore: optional(wholeNumber(0, 2000)).transform((v) => v ?? 0),
+    onDutyBefore: optional(wholeNumber(0, 2000)).transform((v) => v ?? 0),
+    latesBefore: optional(wholeNumber(0, 2000)).transform((v) => v ?? 0),
+  })
+  .superRefine((c, ctx) => {
+    const problem = (path: string, message: string) =>
+      ctx.addIssue({ code: "custom", path: [path], message });
+    if (c.absenceLimit === "own" && c.maxAbsences === null) {
+      problem("maxAbsences", "Enter this course's limit.");
+    }
+    if (c.attendedBefore + c.medicalBefore + c.onDutyBefore > c.heldBefore) {
+      problem("heldBefore", "Attended and leave add up to more than the classes held.");
+    }
+    if (c.latesBefore > c.attendedBefore) {
+      problem("latesBefore", "Lates are part of the classes attended, so this can't be higher.");
+    }
+    if (c.heldBefore > 0 && !c.trackFrom) {
+      problem("trackFrom", "Enter the first date to track in the app.");
+    }
+  });
+export type CourseInput = z.output<typeof courseForm>;
+
+const dateRange = {
+  check: (r: { startDate: string; endDate: string }) => r.endDate >= r.startDate,
+  problem: { path: ["endDate"], message: "The last day must be on or after the first day." },
+};
+export const breakForm = z
+  .object({ name: text("a name"), startDate: date, endDate: date })
+  .refine(dateRange.check, dateRange.problem);
+export const bulkForm = z
+  .object({
+    startDate: date,
+    endDate: date,
+    courseId: z.string(),
+    mark: z.enum([...MARKS, "clear"], "Choose what to mark them as."),
+    replace: z.string().optional().transform((v) => v === "on"),
+  })
+  .refine(dateRange.check, dateRange.problem);
+export type BulkInput = z.output<typeof bulkForm>;
 
 /** Checks a submitted form and turns any problems into messages per field. */
 export function parseForm<T extends z.ZodType>(
