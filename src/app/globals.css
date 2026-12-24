@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-page: light-dark(#f3f5f4, #111716);
+  --color-card: light-dark(#ffffff, #1a2220);
+  --color-ink: light-dark(#17211e, #e8eeeb);
+  --color-soft: light-dark(#566460, #9fb0aa);
+  --color-line: light-dark(#d5dcd9, #33403c);
+  --color-control: light-dark(#7c8a85, #75857f);
+  --color-brand: light-dark(#0b5d4d, #6fd0b7);
+  --color-on-brand: light-dark(#ffffff, #08231d);
+  --color-tint: light-dark(#dfeee9, #1f3831);
+  --color-danger: light-dark(#a8261c, #ff9c90);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}

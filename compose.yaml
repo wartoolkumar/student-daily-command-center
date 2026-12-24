@@ -1,0 +1,20 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside the container the database always lives on the volume below,
+      # unless .env points to a hosted database.
+      DATABASE_URL: ${DATABASE_URL:-file:/data/app.db}
+      # PORT in .env is the port on the host, so keep the inner one fixed.
+      PORT: "3000"
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - data:/data
+
+volumes:
+  data:
