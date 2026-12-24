@@ -9,7 +9,8 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
-  output: "standalone",
+  // The Docker image runs the standalone server. Vercel packages the app itself.
+  output: process.env.VERCEL ? undefined : "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["@libsql/client", "libsql"],
   // Migrations are read from disk at startup, so the build must carry them.
